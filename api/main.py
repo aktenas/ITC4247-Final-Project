@@ -2,7 +2,7 @@ from typing import List
 from fastapi import Depends, FastAPI, HTTPException, Path, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
-
+from vuln_routes import router as vuln_router
 import auth
 import models
 import schemas
@@ -17,6 +17,7 @@ app = FastAPI(
     version="1.0.0",
 )
 
+app.include_router(vuln_router)
 
 # Global exception handler so unhandled crashes never leak stack traces
 @app.exception_handler(Exception)
