@@ -38,4 +38,4 @@ To shut down the containers when you are done:
 ```
 docker compose down
 ```
-*(Note: To turn off the extra `/api/vuln/*` demo routes for final submission, comment out `app.include_router(vuln_router)` in `api/main.py` and run `docker compose up -d --build api`.)*
+*(Note: To turn off the extra `/api/vuln/*`, comment out `app.include_router(vuln_router)` in `api/main.py` and run `docker compose up -d --build api`.)*
