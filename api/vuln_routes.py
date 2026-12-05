@@ -1,3 +1,7 @@
+#we have intentionally isolated 3 common vulnerabilities (SQL injection, IDOR/BOLA,
+#and broken RBAC/BFLA) so fuzzer/tool.py can improve live detection and exploitation
+#to disable the vulnerabilities: comment out app.include_router(vuln_router) in main.py
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -5,11 +9,12 @@ from database import get_db
 from auth import get_current_user
 import models
 
+#grouping all vulnerable endpoints under /api/vuln so the fuzzer can discover them
 router = APIRouter(prefix="/api/vuln", tags=["Vulnerable Demo Endpoints"])
 
 
 # 1. SQL INJECTION: Raw string interpolation inside SQL query
-@router.get("/expenses/search")
+@router.get("/expenses/search") # exposed at GET /api/vuln/expenses/search?q=... with NO Depends(get_current_user)
 def vuln_search_expenses(q: str = "", db: Session = Depends(get_db)):
     # Dynamically grab the first text column on Expense so the WHERE clause always matches models.py
     text_cols = [
