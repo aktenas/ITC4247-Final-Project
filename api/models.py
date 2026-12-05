@@ -1,9 +1,12 @@
+#Database schema
+#defines the 'users' and 'expenses' tables inside MySQL schema 'secure_app'
+
 from datetime import datetime
 from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String
 from sqlalchemy.orm import relationship
 from database import Base
 
-
+#authenticated account (employee or manager)
 class User(Base):
     __tablename__ = "users"
 
@@ -13,9 +16,10 @@ class User(Base):
     role = Column(String(20), default="employee", nullable=False)  # employee | manager
     created_at = Column(DateTime, default=datetime.utcnow)
 
+    #accessing user.expenses returns all Expense rows owned by this user
     expenses = relationship("Expense", back_populates="owner")
 
-
+#expenses submitted by a user
 class Expense(Base):
     __tablename__ = "expenses"
 
@@ -27,4 +31,5 @@ class Expense(Base):
     status = Column(String(20), default="PENDING", nullable=False)  # PENDING | APPROVED | REJECTED
     created_at = Column(DateTime, default=datetime.utcnow)
 
+    #linking with the user 
     owner = relationship("User", back_populates="expenses")
