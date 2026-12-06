@@ -24,26 +24,46 @@ function formatApiError(data, fallback) {
   return JSON.stringify(data.detail);
 }
 
-// Switch between Login and Register modes
-toggleAuthBtn.addEventListener("click", () => {
-  isRegisterMode = !isRegisterMode;
+// Update browser URL bar without reloading the page
+function navigateTo(path, replace = false) {
+  if (window.location.pathname !== path) {
+    if (replace) {
+      window.history.replaceState({}, "", path);
+    } else {
+      window.history.pushState({}, "", path);
+    }
+  }
+}
+
+function setAuthMode(registerMode, updateUrl = true) {
+  isRegisterMode = registerMode;
   authError.textContent = "";
+  authSection.classList.remove("hidden");
+  dashboardSection.classList.add("hidden");
+
   if (isRegisterMode) {
     authTitle.textContent = "Create Account";
     roleGroup.classList.remove("hidden");
     authSubmitBtn.textContent = "Register";
     toggleText.textContent = "Already have an account?";
     toggleAuthBtn.textContent = "Login";
+    if (updateUrl) navigateTo("/register");
   } else {
     authTitle.textContent = "Sign In";
     roleGroup.classList.add("hidden");
     authSubmitBtn.textContent = "Login";
     toggleText.textContent = "Don't have an account?";
     toggleAuthBtn.textContent = "Register";
+    if (updateUrl) navigateTo("/login");
   }
+}
+
+// Toggle between /login and /register
+toggleAuthBtn.addEventListener("click", () => {
+  setAuthMode(!isRegisterMode, true);
 });
 
-// Handle Login or Register submission
+// Handle Login or Register form submission
 document.getElementById("auth-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   authError.textContent = "";
@@ -65,7 +85,6 @@ document.getElementById("auth-form").addEventListener("submit", async (e) => {
       }
     }
 
-    // Log in automatically after registering (or during normal login)
     const loginRes = await fetch("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -77,61 +96,22 @@ document.getElementById("auth-form").addEventListener("submit", async (e) => {
     }
 
     localStorage.setItem("token", loginData.access_token);
-    await loadDashboard();
+    await syncRoute();
   } catch (err) {
     authError.textContent = err.message || "Invalid input";
   }
 });
 
-// Load user profile and render role-specific view
-async function loadDashboard() {
-  const token = localStorage.getItem("token");
-  if (!token) return;
-
-  const meRes = await fetch("/api/users/me", {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-
-  if (!meRes.ok) {
-    localStorage.removeItem("token");
-    return;
-  }
-
-  currentUser = await meRes.json();
-  authSection.classList.add("hidden");
-  dashboardSection.classList.remove("hidden");
-
-  document.getElementById("welcome-msg").textContent = `Welcome, ${currentUser.username}`;
-  document.getElementById("role-badge").textContent = currentUser.role;
-
-  const isManager = currentUser.role === "manager";
-  document.getElementById("table-title").textContent = isManager
-    ? "All Company Expenses (Manager Audit View)"
-    : "My Submitted Expenses";
-
-  document.querySelectorAll(".mgr-col").forEach((el) => {
-    el.classList.toggle("hidden", !isManager);
-  });
-
-  await fetchExpenses();
-}
-
-// Fetch and render expenses
-async function fetchExpenses() {
-  const token = localStorage.getItem("token");
-  const res = await fetch("/api/expenses", {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  const expenses = await res.json();
+// Render rows into the expense table
+function renderExpenses(expenses) {
   const tbody = document.getElementById("expenses-tbody");
   tbody.innerHTML = "";
-
   const isManager = currentUser.role === "manager";
 
   expenses.forEach((exp) => {
     const tr = document.createElement("tr");
     tr.innerHTML = `
-      <td>${exp.id}</td>
+      <td><a href="/expenses/${exp.id}" onclick="event.preventDefault(); openExpenseById(${exp.id});">#${exp.id}</a></td>
       ${isManager ? `<td>User #${exp.owner_id}</td>` : ""}
       <td>${exp.category}</td>
       <td>${exp.description}</td>
@@ -150,6 +130,60 @@ async function fetchExpenses() {
     tbody.appendChild(tr);
   });
 }
+
+async function fetchExpenses() {
+  const token = localStorage.getItem("token");
+  const res = await fetch("/api/expenses", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const expenses = await res.json();
+  renderExpenses(expenses);
+}
+
+// Fetch a single expense and set URL to /expenses/{id}
+async function openExpenseById(id, updateUrl = true) {
+  const token = localStorage.getItem("token");
+  const searchErr = document.getElementById("search-error");
+  searchErr.textContent = "";
+  document.getElementById("search-id").value = id;
+
+  if (updateUrl) navigateTo(`/expenses/${id}`);
+
+  const res = await fetch(`/api/expenses/${id}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (res.ok) {
+    const expense = await res.json();
+    document.getElementById("table-title").textContent = `Expense #${id} Details`;
+    renderExpenses([expense]);
+  } else {
+    const err = await res.json().catch(() => ({}));
+    document.getElementById("expenses-tbody").innerHTML = "";
+    searchErr.textContent = `${res.status}: ${formatApiError(err, "Expense not found")}`;
+  }
+}
+
+// Search form submission -> navigates to /expenses/{id}
+document.getElementById("search-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const id = document.getElementById("search-id").value.trim();
+  if (!id) return;
+  await openExpenseById(id, true);
+});
+
+// Reset button -> returns to /user or /manager and loads all expenses
+document.getElementById("reset-search-btn").addEventListener("click", async () => {
+  document.getElementById("search-id").value = "";
+  document.getElementById("search-error").textContent = "";
+  const homePath = currentUser.role === "manager" ? "/manager" : "/user";
+  navigateTo(homePath);
+  document.getElementById("table-title").textContent =
+    currentUser.role === "manager"
+      ? "All Company Expenses (Manager Audit View)"
+      : "My Submitted Expenses";
+  await fetchExpenses();
+});
 
 // Create new expense
 document.getElementById("expense-form").addEventListener("submit", async (e) => {
@@ -176,6 +210,8 @@ document.getElementById("expense-form").addEventListener("submit", async (e) => 
   if (res.ok) {
     e.target.reset();
     msgEl.textContent = "Expense submitted.";
+    const homePath = currentUser.role === "manager" ? "/manager" : "/user";
+    navigateTo(homePath);
     await fetchExpenses();
   } else {
     const err = await res.json().catch(() => ({}));
@@ -201,7 +237,12 @@ async function updateStatus(id, status) {
     return;
   }
 
-  await fetchExpenses();
+  const match = window.location.pathname.match(/^\/expenses\/(\d+)$/);
+  if (match) {
+    await openExpenseById(match[1], false);
+  } else {
+    await fetchExpenses();
+  }
 }
 
 // Manager-only delete
@@ -218,16 +259,68 @@ async function deleteExpense(id) {
     return;
   }
 
+  const homePath = currentUser.role === "manager" ? "/manager" : "/user";
+  navigateTo(homePath);
   await fetchExpenses();
 }
 
-// Logout
+// Logout -> returns to /login
 document.getElementById("logout-btn").addEventListener("click", () => {
   localStorage.removeItem("token");
   currentUser = null;
-  dashboardSection.classList.add("hidden");
-  authSection.classList.remove("hidden");
+  setAuthMode(false, true);
 });
 
-// Auto-login on refresh if token exists
-loadDashboard();
+// Sync UI view with the current URL path on load and browser Back/Forward buttons
+async function syncRoute() {
+  const path = window.location.pathname;
+  const token = localStorage.getItem("token");
+
+  if (!token) {
+    setAuthMode(path === "/register", false);
+    if (path !== "/login" && path !== "/register") {
+      navigateTo("/login", true);
+    }
+    return;
+  }
+
+  const meRes = await fetch("/api/users/me", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (!meRes.ok) {
+    localStorage.removeItem("token");
+    setAuthMode(false, true);
+    return;
+  }
+
+  currentUser = await meRes.json();
+  authSection.classList.add("hidden");
+  dashboardSection.classList.remove("hidden");
+
+  document.getElementById("welcome-msg").textContent = `Welcome, ${currentUser.username}`;
+  document.getElementById("role-badge").textContent = currentUser.role;
+
+  const isManager = currentUser.role === "manager";
+  const defaultHome = isManager ? "/manager" : "/user";
+
+  document.querySelectorAll(".mgr-col").forEach((el) => {
+    el.classList.toggle("hidden", !isManager);
+  });
+
+  const expenseMatch = path.match(/^\/expenses\/(\d+)$/);
+  if (expenseMatch) {
+    await openExpenseById(expenseMatch[1], false);
+  } else {
+    if (path !== defaultHome) {
+      navigateTo(defaultHome, true);
+    }
+    document.getElementById("table-title").textContent = isManager
+      ? "All Company Expenses (Manager Audit View)"
+      : "My Submitted Expenses";
+    await fetchExpenses();
+  }
+}
+
+window.addEventListener("popstate", syncRoute);
+syncRoute();
