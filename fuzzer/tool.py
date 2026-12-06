@@ -58,7 +58,7 @@ class SecurityFuzzer:
         print(f"[{status}] {category:<15} | {test_name:<38} | {detail}")
 
     #-------------------------------------------------------------
-    # Stage 1: OpenAI route discovery & dynamic schema inferencege
+    # Stage 1: OpenAPI route discovery & dynamic schema inferencege
     def discover_openapi(self) -> bool:
         try:
             r = self.session.get(f"{self.base_url}/openapi.json", timeout=5) #sends GET request to /openapi.json to fetch specifications
