@@ -1,7 +1,7 @@
-#in this file we define three containers in Docker:
-# 1.db: my SQL relational DBMS with persistent storage
-# 2.api: REST web service built from ./api/Dockerfile
-# 3.phpmyadmin: web-based administration UI
+# In this file we define three containers in Docker:
+# 1. db: MySQL relational DBMS with persistent storage
+# 2. api: REST web service built from ./api/Dockerfile
+# 3. phpmyadmin: web-based administration UI
 
 services:
   db:
@@ -14,38 +14,40 @@ services:
       MYSQL_USER: appuser
       MYSQL_PASSWORD: apppassword
     ports:
-      - "3306:3306" #maps host port 3306 to container's mySQL port 3306
+      - "3306:3306" # maps host port 3306 to container's MySQL port 3306
     volumes:
       - db_data:/var/lib/mysql
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpassword"]
-      interval: 5s #re-run healthcheck every 5 seconds
-      timeout: 5s #fail attempt if host doesn't answer after 5 seconds
-      retries: 30 #allows 30 failures in a row before marking the container unhealthy
+      interval: 5s # re-run healthcheck every 5 seconds
+      timeout: 5s # fail attempt if host doesn't answer after 5 seconds
+      retries: 30 # allows 30 failures in a row before marking the container unhealthy
       start_period: 30s
 
   api:
     build: ./api
     container_name: itc4247_api
     restart: unless-stopped
-    depends_on: #waits for the db service before starting the API container and for MySQL to pass its healthcheck
+    depends_on: # waits for the db service before starting the API container and for MySQL to pass its healthcheck
       db:
         condition: service_healthy
-    environment: #runtime configurations
+    environment: # runtime configurations
       DATABASE_URL: mysql+pymysql://appuser:apppassword@db:3306/secure_app
       JWT_SECRET: super-secret-key-for-itc4247-change-in-prod
     ports:
       - "8080:8080"
+    volumes:
+      - ./frontend:/app/frontend
 
   phpmyadmin:
     image: phpmyadmin:latest
     container_name: itc4247_pma
     restart: unless-stopped
-    depends_on: #waits for the db service before starting
+    depends_on: # waits for the db service before starting
       db:
         condition: service_healthy
     environment:
-      PMA_HOST: db #connects phpmyadmin to the internal Docker hostname 'db'
+      PMA_HOST: db # connects phpmyadmin to the internal Docker hostname 'db'
       PMA_USER: root
       PMA_PASSWORD: rootpassword
     ports:
@@ -53,4 +55,3 @@ services:
 
 volumes:
   db_data:
-  - ./frontend:/app/frontend
