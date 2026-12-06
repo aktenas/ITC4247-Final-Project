@@ -10,6 +10,20 @@ const toggleText = document.getElementById("toggle-text");
 const toggleAuthBtn = document.getElementById("toggle-auth-btn");
 const authError = document.getElementById("auth-error");
 
+function formatApiError(data, fallback) {
+  if (!data || !data.detail) return fallback;
+  if (typeof data.detail === "string") return data.detail;
+  if (Array.isArray(data.detail)) {
+    return data.detail
+      .map((item) => {
+        const field = Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : "";
+        return field ? `${field}: ${item.msg}` : item.msg;
+      })
+      .join(" | ");
+  }
+  return JSON.stringify(data.detail);
+}
+
 // Switch between Login and Register modes
 toggleAuthBtn.addEventListener("click", () => {
   isRegisterMode = !isRegisterMode;
@@ -46,7 +60,9 @@ document.getElementById("auth-form").addEventListener("submit", async (e) => {
         body: JSON.stringify({ username, password, role }),
       });
       const regData = await regRes.json();
-      if (!regRes.ok) throw new Error(regData.detail || "Registration failed");
+      if (!regRes.ok) {
+        throw new Error(formatApiError(regData, "Registration failed"));
+      }
     }
 
     // Log in automatically after registering (or during normal login)
@@ -56,12 +72,14 @@ document.getElementById("auth-form").addEventListener("submit", async (e) => {
       body: JSON.stringify({ username, password }),
     });
     const loginData = await loginRes.json();
-    if (!loginRes.ok) throw new Error(loginData.detail || "Login failed");
+    if (!loginRes.ok) {
+      throw new Error(formatApiError(loginData, "Login failed"));
+    }
 
     localStorage.setItem("token", loginData.access_token);
     await loadDashboard();
   } catch (err) {
-    authError.textContent = typeof err.message === "string" ? err.message : "Invalid input";
+    authError.textContent = err.message || "Invalid input";
   }
 });
 
@@ -122,8 +140,8 @@ async function fetchExpenses() {
       ${
         isManager
           ? `<td>
-              <button class="btn-approve" onclick="updateStatus(${exp.id}, 'approved')">Approve</button>
-              <button class="btn-reject" onclick="updateStatus(${exp.id}, 'rejected')">Reject</button>
+              <button class="btn-approve" onclick="updateStatus(${exp.id}, 'APPROVED')">Approve</button>
+              <button class="btn-reject" onclick="updateStatus(${exp.id}, 'REJECTED')">Reject</button>
               <button class="btn-delete" onclick="deleteExpense(${exp.id})">Delete</button>
             </td>`
           : ""
@@ -160,32 +178,46 @@ document.getElementById("expense-form").addEventListener("submit", async (e) => 
     msgEl.textContent = "Expense submitted.";
     await fetchExpenses();
   } else {
-    const err = await res.json();
-    alert(err.detail || "Failed to submit expense");
+    const err = await res.json().catch(() => ({}));
+    alert(formatApiError(err, "Failed to submit expense"));
   }
 });
 
 // Manager-only status update
 async function updateStatus(id, status) {
   const token = localStorage.getItem("token");
-  await fetch(`/api/expenses/${id}/status`, {
+  const res = await fetch(`/api/expenses/${id}/status`, {
     method: "PATCH",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ status }),
+    body: JSON.stringify({ status: status.toUpperCase() }),
   });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    alert(formatApiError(err, "Failed to update expense status"));
+    return;
+  }
+
   await fetchExpenses();
 }
 
 // Manager-only delete
 async function deleteExpense(id) {
   const token = localStorage.getItem("token");
-  await fetch(`/api/expenses/${id}`, {
+  const res = await fetch(`/api/expenses/${id}`, {
     method: "DELETE",
     headers: { Authorization: `Bearer ${token}` },
   });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    alert(formatApiError(err, "Failed to delete expense"));
+    return;
+  }
+
   await fetchExpenses();
 }
 
