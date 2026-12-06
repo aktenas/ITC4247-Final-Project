@@ -7,6 +7,8 @@ import auth
 import models
 import schemas
 from database import engine, get_db
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 # Automatically create MySQL tables on startup
 models.Base.metadata.create_all(bind=engine)
@@ -16,6 +18,11 @@ app = FastAPI(
     description="ITC 4247 Secure Software Development REST Web Service",
     version="1.0.0",
 )
+app.mount("/static", StaticFiles(directory="/app/frontend"), name="static")
+
+@app.get("/", include_in_schema=False)
+def serve_ui():
+    return FileResponse("/app/frontend/index.html")
 
 #intentionally vulnerable demonstration routes (/api/vuln/*) for fuzzer testing
 #comment out this single line to run the API and get 13/13 fuzzer PASS

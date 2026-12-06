@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Expense & Procurement Portal</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <!-- AUTH SECTION (Login & Register) -->
+    <section id="auth-section" class="card">
+      <h1 id="auth-title">Sign In</h1>
+      <p class="subtitle">Corporate Expense & Procurement Portal</p>
+
+      <form id="auth-form">
+        <label for="username">Username</label>
+        <input type="text" id="username" required minlength="3" placeholder="Enter username" />
+
+        <label for="password">Password</label>
+        <input type="password" id="password" required minlength="6" placeholder="Enter password" />
+
+        <div id="role-group" class="hidden">
+          <label for="role">Role</label>
+          <select id="role">
+            <option value="employee">Employee</option>
+            <option value="manager">Manager</option>
+          </select>
+        </div>
+
+        <button type="submit" id="auth-submit-btn">Login</button>
+      </form>
+
+      <p id="auth-error" class="error-msg"></p>
+
+      <div class="toggle-box">
+        <span id="toggle-text">Don't have an account?</span>
+        <button type="button" id="toggle-auth-btn" class="link-btn">Register</button>
+      </div>
+    </section>
+
+    <!-- DASHBOARD SECTION (Role-Based: Employee vs Manager) -->
+    <section id="dashboard-section" class="hidden">
+      <header class="topbar card">
+        <div>
+          <h2 id="welcome-msg">Welcome</h2>
+          <span id="role-badge" class="badge"></span>
+        </div>
+        <button type="button" id="logout-btn" class="secondary-btn">Logout</button>
+      </header>
+
+      <!-- Submit Expense Form (Available to both Employees & Managers) -->
+      <div class="card">
+        <h3>Submit New Expense</h3>
+        <form id="expense-form" class="grid-form">
+          <input type="number" id="exp-amount" step="0.01" min="0.01" placeholder="Amount ($)" required />
+          <input type="text" id="exp-category" placeholder="Category (e.g., Travel, Meals)" required />
+          <input type="text" id="exp-description" placeholder="Description" required />
+          <button type="submit">Submit Claim</button>
+        </form>
+        <p id="expense-msg" class="status-msg"></p>
+      </div>
+
+      <!-- Expense List Table -->
+      <div class="card">
+        <h3 id="table-title">My Expenses</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th class="mgr-col hidden">Owner ID</th>
+              <th>Category</th>
+              <th>Description</th>
+              <th>Amount</th>
+              <th>Status</th>
+              <th class="mgr-col hidden">Manager Actions</th>
+            </tr>
+          </thead>
+          <tbody id="expenses-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
