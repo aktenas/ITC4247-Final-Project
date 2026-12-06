@@ -13,6 +13,7 @@
       <h1 id="auth-title">Sign In</h1>
       <p class="subtitle">Corporate Expense & Procurement Portal</p>
 
+      <!-- Login/Register form, app.js switches between the two modes -->
       <form id="auth-form">
         <label for="username">Username</label>
         <input type="text" id="username" required minlength="3" placeholder="Enter username" />
@@ -20,6 +21,7 @@
         <label for="password">Password</label>
         <input type="password" id="password" required minlength="6" placeholder="Enter password" />
 
+        <!-- Role selector, only visible in register mode -->
         <div id="role-group" class="hidden">
           <label for="role">Role</label>
           <select id="role">
@@ -31,6 +33,7 @@
         <button type="submit" id="auth-submit-btn">Login</button>
       </form>
 
+      <!-- Shows API error messages for login and register -->
       <p id="auth-error" class="error-msg"></p>
 
       <div class="toggle-box">
@@ -41,6 +44,7 @@
 
     <!-- DASHBOARD SECTION (/user, /manager, /expenses/:id) -->
     <section id="dashboard-section" class="hidden">
+      <!-- Top bar: welcome message, role badge and Logout -->
       <header class="topbar card">
         <div>
           <h2 id="welcome-msg">Welcome</h2>
@@ -72,6 +76,7 @@
         </form>
         <p id="search-error" class="error-msg"></p>
 
+        <!-- Manager-only columns use the mgr-col class and are shown by app.js -->
         <table>
           <thead>
             <tr>
@@ -90,6 +95,7 @@
     </section>
   </div>
 
+  <!-- Frontend logic: routing, API calls and rendering -->
   <script src="/static/app.js"></script>
 </body>
 </html>
