@@ -1,3 +1,4 @@
+// Tracks the form mode (true = Register, false = Login) and the logged-in user
 let isRegisterMode = false;
 let currentUser = null;
 
@@ -10,6 +11,7 @@ const toggleText = document.getElementById("toggle-text");
 const toggleAuthBtn = document.getElementById("toggle-auth-btn");
 const authError = document.getElementById("auth-error");
 
+// Turns an API error response into one readable message
 function formatApiError(data, fallback) {
   if (!data || !data.detail) return fallback;
   if (typeof data.detail === "string") return data.detail;
@@ -35,6 +37,7 @@ function navigateTo(path, replace = false) {
   }
 }
 
+// Switches the form between Login and Register mode
 function setAuthMode(registerMode, updateUrl = true) {
   isRegisterMode = registerMode;
   authError.textContent = "";
@@ -73,6 +76,7 @@ document.getElementById("auth-form").addEventListener("submit", async (e) => {
   const role = document.getElementById("role").value;
 
   try {
+    // Register first (register mode only), then log in with the same credentials
     if (isRegisterMode) {
       const regRes = await fetch("/api/auth/register", {
         method: "POST",
@@ -95,6 +99,7 @@ document.getElementById("auth-form").addEventListener("submit", async (e) => {
       throw new Error(formatApiError(loginData, "Login failed"));
     }
 
+    // Save the JWT so later requests can send it
     localStorage.setItem("token", loginData.access_token);
     await syncRoute();
   } catch (err) {
@@ -106,6 +111,7 @@ document.getElementById("auth-form").addEventListener("submit", async (e) => {
 function renderExpenses(expenses) {
   const tbody = document.getElementById("expenses-tbody");
   tbody.innerHTML = "";
+  // Owner column and action buttons are only shown to managers
   const isManager = currentUser.role === "manager";
 
   expenses.forEach((exp) => {
@@ -131,6 +137,7 @@ function renderExpenses(expenses) {
   });
 }
 
+// Load the expenses this user is allowed to see
 async function fetchExpenses() {
   const token = localStorage.getItem("token");
   const res = await fetch("/api/expenses", {
@@ -207,6 +214,7 @@ document.getElementById("expense-form").addEventListener("submit", async (e) => 
     body: JSON.stringify(payload),
   });
 
+  // On success clear the form and reload the table, otherwise show the API error
   if (res.ok) {
     e.target.reset();
     msgEl.textContent = "Expense submitted.";
@@ -237,6 +245,7 @@ async function updateStatus(id, status) {
     return;
   }
 
+  // Refresh the single-expense view if one is open, otherwise reload the list
   const match = window.location.pathname.match(/^\/expenses\/(\d+)$/);
   if (match) {
     await openExpenseById(match[1], false);
@@ -276,6 +285,7 @@ async function syncRoute() {
   const path = window.location.pathname;
   const token = localStorage.getItem("token");
 
+  // No token means the user is logged out
   if (!token) {
     setAuthMode(path === "/register", false);
     if (path !== "/login" && path !== "/register") {
@@ -284,6 +294,7 @@ async function syncRoute() {
     return;
   }
 
+  // Ask the API who the token belongs to, an invalid token fails here
   const meRes = await fetch("/api/users/me", {
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -304,10 +315,12 @@ async function syncRoute() {
   const isManager = currentUser.role === "manager";
   const defaultHome = isManager ? "/manager" : "/user";
 
+  // Show the manager-only columns only to managers
   document.querySelectorAll(".mgr-col").forEach((el) => {
     el.classList.toggle("hidden", !isManager);
   });
 
+  // /expenses/{id} opens that expense, any other path opens the home page
   const expenseMatch = path.match(/^\/expenses\/(\d+)$/);
   if (expenseMatch) {
     await openExpenseById(expenseMatch[1], false);
@@ -322,5 +335,6 @@ async function syncRoute() {
   }
 }
 
+// Re-sync the view on Back/Forward and on first load
 window.addEventListener("popstate", syncRoute);
 syncRoute();
