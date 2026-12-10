@@ -1,6 +1,6 @@
 get the jwt
 
-curl -X POST "http://127.0.0.1:8080/api/auth/login" -H "Content-Type: application/json" -d "{\"username\":\"aktenas4\",\"password\":\"aktenas123\"}"
+curl -X POST "http://127.0.0.1:8080/api/auth/login" -H "Content-Type: application/json" -d "{\"username\":\"aktenasManager\",\"password\":\"aktenas123\"}"
 
 Links
 
